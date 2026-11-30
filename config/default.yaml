@@ -9,5 +9,26 @@ input:
 
 profiles:
   directory: config/profiles
-  # Loaded at startup, before any controller connects.
   default: default
+
+vehicle:
+  # MAVProxy's network output. "udpin" means: listen for packets sent to this port.
+  # With MAVProxy running: --out=udp:127.0.0.1:14550
+  connection: "udpin:0.0.0.0:14550"
+  control_rate_hz: 20
+  # Thrust limit, 0..1. Start low while learning (0.5 = half power).
+  gain: 0.5
+  heartbeat_timeout_s: 3.0     # no vehicle heartbeat for this long = link lost
+  input_timeout_s: 0.5         # no operator input for this long = input lost
+  command_timeout_s: 3.0       # an unanswered arm/mode command fails after this
+  # Button actions (set in the profile) that select a flight mode.
+  mode_buttons:
+    mode_manual: MANUAL
+    mode_stabilize: STABILIZE
+    mode_depth_hold: ALT_HOLD
+
+admin:
+  host: 127.0.0.1              # the bottomside computer's address, e.g. 192.168.2.2
+  port: 8765                   # deliberately NOT the MAVLink port (R33)
+  token: change-me             # must match config/bottomside.yaml
+  timeout_s: 20

@@ -33,3 +33,69 @@ class ProfileChanged:
 
     name: str
     data: dict
+
+@dataclass(frozen=True)
+class ArmRequest:
+    """Ask the vehicle link to arm (True) or disarm (False)."""
+
+    arm: bool
+
+
+@dataclass(frozen=True)
+class ModeRequest:
+    """Ask the vehicle link to switch flight mode, e.g. "MANUAL" or "ALT_HOLD"."""
+
+    mode: str
+
+
+@dataclass(frozen=True)
+class CommandResult:
+    """The outcome of an arm/disarm/mode command, confirmed (or not) by the vehicle (R21)."""
+
+    label: str            # human-readable, e.g. "arm" or "mode MANUAL"
+    success: bool
+    detail: str = ""
+
+
+@dataclass(frozen=True)
+class LinkStatus:
+    """Heartbeat status (R20): did the vehicle link come up or go down?"""
+
+    connected: bool
+    detail: str = ""
+
+
+@dataclass(frozen=True)
+class Telemetry:
+    """A snapshot of vehicle state (R23). None means 'not known yet'."""
+
+    armed: bool | None = None
+    mode: str = "UNKNOWN"
+    depth_m: float | None = None    # metres below the surface (positive = deeper)
+    timestamp: float = field(default_factory=time.monotonic)
+
+
+@dataclass(frozen=True)
+class Alert:
+    """Something the operator must see (R24). The GUI will display these in Phase 4."""
+
+    level: str      # "info" or "critical"
+    message: str
+
+
+@dataclass(frozen=True)
+class AdminRequest:
+    """Ask the bottomside admin server to do something (R33, R34)."""
+
+    command: str                  # status, reboot, poweroff, restart_service
+    service: str | None = None    # only used by restart_service
+
+
+@dataclass(frozen=True)
+class AdminResponse:
+    """The admin server's reply to an AdminRequest."""
+
+    command: str
+    service: str | None
+    ok: bool
+    output: str

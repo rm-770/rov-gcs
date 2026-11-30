@@ -1,0 +1,10 @@
+host: 127.0.0.1          # on the real bottomside computer, its tether address (e.g. 192.168.2.2)
+port: 8765
+token: change-me         # same value as admin.token in default.yaml. Change it before real use.
+dry_run: true            # true = only report what would be run (safe for testing)
+
+# The whitelist: name used in requests -> systemd unit that is actually restarted.
+# Only these can be restarted. The unit names below are placeholders: use your own.
+services:
+  bridge: mavlink-bridge.service
+  camera: camera-streamer.service

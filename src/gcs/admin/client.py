@@ -1,0 +1,26 @@
+"""Admin client (R33): sends one command to the bottomside admin server."""
+
+import json
+import socket
+
+
+class AdminClient:
+    def __init__(self, host, port, token, timeout=20.0):
+        self._host = host
+        self._port = port
+        self._token = token
+        self._timeout = timeout
+
+    def request(self, command, service=None):
+        """Send a command and return the reply dict. Never raises: failures become ok=False."""
+        payload = {"token": self._token, "command": command, "service": service}
+        try:
+            # create_connection applies the timeout to connecting AND to reading the reply.
+            with socket.create_connection((self._host, self._port), self._timeout) as sock:
+                sock.sendall((json.dumps(payload) + "\n").encode("utf-8"))
+                reply = sock.makefile("r", encoding="utf-8").readline()
+            if not reply:
+                return {"ok": False, "output": "server closed the connection without a reply"}
+            return json.loads(reply)
+        except (OSError, ValueError) as exc:
+            return {"ok": False, "output": f"admin connection failed: {exc}"}

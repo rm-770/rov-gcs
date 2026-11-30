@@ -2,16 +2,18 @@
 
 import argparse
 import logging
-import queue
 import time
 
+from gcs.admin.client import AdminClient
+from gcs.admin.service import AdminService
 from gcs.core.config import load_config
 from gcs.core.eventbus import EventBus
-from gcs.core.events import InputState
+from gcs.core.eventlog import EventLogger
 from gcs.core.logging_setup import setup_logging
 from gcs.input.devices import GamepadDevice, KeyboardDevice
 from gcs.input.profiles import ProfileManager, ProfileStore
 from gcs.input.sampler import InputSampler
+from gcs.vehicle.link import MavlinkLink
 
 
 def main():
@@ -27,13 +29,17 @@ def main():
 
     # The bus is the only thing the modules share.
     bus = EventBus()
-    states = bus.subscribe(InputState, maxsize=500)
 
-    # Build the parts. Nothing here talks to anything else directly.
     gamepad = GamepadDevice(bus)
     keyboard = KeyboardDevice()
     devices = [gamepad, keyboard]
     store = ProfileStore(config["profiles"]["directory"])
+    admin_cfg = config["admin"]
+    client = AdminClient(
+        admin_cfg["host"], admin_cfg["port"], admin_cfg["token"], admin_cfg["timeout_s"]
+    )
+
+    eventlog = EventLogger(bus)
     profiles = ProfileManager(bus, store, config["profiles"]["default"])
     sampler = InputSampler(
         bus,
@@ -41,31 +47,24 @@ def main():
         devices=devices,
         deadzone=config["input"]["deadzone"],
     )
+    link = MavlinkLink(bus, config["vehicle"])
+    admin = AdminService(bus, client)
 
-    profiles.start()
-    sampler.start()
+    threads = [eventlog, profiles, sampler, link, admin]
+    for thread in threads:
+        thread.start()
     log.info("Running. Press Ctrl+C to stop.")
 
     try:
-        latest = None
         while True:
-            time.sleep(1.0)
-            # Drain the queue so it never fills up, keeping only the newest state.
-            while True:
-                try:
-                    latest = states.get_nowait()
-                except queue.Empty:
-                    break
-            if latest is not None:
-                log.info("Latest input: axes=%s buttons=%s", latest.axes, latest.buttons)
+            time.sleep(0.5)   # the main thread only waits; the other threads do the work
     except KeyboardInterrupt:
         log.info("Ctrl+C received; shutting down")
     finally:
-        # Ask the threads to stop first, then wait for them, then release the devices.
-        sampler.stop()
-        profiles.stop()
-        sampler.join(timeout=2.0)
-        profiles.join(timeout=2.0)
+        for thread in threads:
+            thread.stop()
+        for thread in threads:
+            thread.join(timeout=2.0)
         for device in devices:
             device.close()
         log.info("GCS stopped")
