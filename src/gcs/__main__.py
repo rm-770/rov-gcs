@@ -13,7 +13,9 @@ from gcs.core.logging_setup import setup_logging
 from gcs.input.devices import GamepadDevice, KeyboardDevice
 from gcs.input.profiles import ProfileManager, ProfileStore
 from gcs.input.sampler import InputSampler
+from gcs.payloads.client import MnfltyClient
 from gcs.vehicle.link import MavlinkLink
+from gcs.video.receiver import VideoViewer
 
 
 def main():
@@ -49,8 +51,11 @@ def main():
     )
     link = MavlinkLink(bus, config["vehicle"])
     admin = AdminService(bus, client)
+    payloads = MnfltyClient(bus, config["payloads"])
+    video_viewer = VideoViewer(bus, config["video"])
 
-    threads = [eventlog, profiles, sampler, link, admin]
+    # VideoViewer has start/stop/join like a thread, so it sits in the same list.
+    threads = [eventlog, profiles, sampler, link, admin, payloads, video_viewer]
     for thread in threads:
         thread.start()
     log.info("Running. Press Ctrl+C to stop.")

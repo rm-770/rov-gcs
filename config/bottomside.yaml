@@ -8,3 +8,24 @@ dry_run: true            # true = only report what would be run (safe for testin
 services:
   bridge: mavlink-bridge.service
   camera: camera-streamer.service
+
+mnflty:
+  listen_host: 127.0.0.1     # on the vehicle use 0.0.0.0 (or the tether address)
+  listen_port: 9100
+  serial_port: COM5          # on the Raspberry Pi: /dev/ttyACM0
+  baud: 115200
+  client_idle_s: 10          # a client silent this long is disconnected (heartbeat is 1 s)
+  traffic_log: logs/mnflty_traffic.log
+
+video:
+  dest_host: 127.0.0.1       # the GCS laptop's address on the tether, e.g. 192.168.2.1
+  dest_port: 5600
+  chunk_bytes: 1200
+
+# Up to four cameras. device: "test" makes a moving test pattern (no hardware needed);
+# a number (0, 1, ...) or a path (/dev/video0) opens a real camera.
+cameras:
+  - {id: 0, device: test, width: 640, height: 480, fps: 15, quality: 70}
+  - {id: 1, device: test, width: 640, height: 480, fps: 15, quality: 70}
+  - {id: 2, device: test, width: 640, height: 480, fps: 15, quality: 70}
+  - {id: 3, device: test, width: 640, height: 480, fps: 15, quality: 70}

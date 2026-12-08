@@ -36,6 +36,14 @@
     "key_f2": "disarm",
     "key_1": "mode_manual",
     "key_2": "mode_stabilize",
-    "key_3": "mode_depth_hold"
+    "key_3": "mode_depth_hold",
+    "key_z": "gripper_open",
+    "key_x": "gripper_close",
+    "key_c": "gripper_b_open",
+    "key_v": "gripper_b_close",
+    "key_b": "pump_a_on",
+    "key_n": "pump_a_off",
+    "key_m": "pump_b_on",
+    "key_j": "pump_b_off"
   }
 }

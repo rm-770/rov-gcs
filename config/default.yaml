@@ -32,3 +32,28 @@ admin:
   port: 8765                   # deliberately NOT the MAVLink port (R33)
   token: change-me             # must match config/bottomside.yaml
   timeout_s: 20
+
+payloads:
+  host: 127.0.0.1             # the bridge's address on the tether, e.g. 192.168.2.2
+  port: 9100                  # must match mnflty.listen_port in bottomside.yaml
+  connect_timeout_s: 2.0
+  reply_timeout_s: 1.0        # an unanswered command fails after this
+  heartbeat_s: 1.0
+  heartbeat_timeout_s: 3.0    # the bridge silent this long = connection lost, reconnect
+  backoff_min_s: 0.5          # reconnect delay starts here and doubles up to the maximum
+  backoff_max_s: 8.0
+  # Button actions (set in the profile) -> "<payload> <action> [run time in 0.1 s]"
+  buttons:
+    gripper_open: "gripper_a open"
+    gripper_close: "gripper_a close"
+    gripper_b_open: "gripper_b open"
+    gripper_b_close: "gripper_b close"
+    pump_a_on: "pump_a on 50"      # 50 x 0.1 s = 5 s, then it stops by itself
+    pump_a_off: "pump_a off"
+    pump_b_on: "pump_b on 50"
+    pump_b_off: "pump_b off"
+
+video:
+  port: 5600                  # UDP port the streamer sends to
+  cameras: [0, 1, 2, 3]       # camera ids to expect
+  offline_after_s: 2.0        # no frames for this long = camera offline

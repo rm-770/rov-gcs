@@ -99,3 +99,51 @@ class AdminResponse:
     service: str | None
     ok: bool
     output: str
+
+@dataclass(frozen=True)
+class PayloadRequest:
+    """Ask the MNFLTY client to run an action on a payload, e.g. gripper_a / open."""
+
+    payload: str          # gripper_a, gripper_b, pump_a or pump_b
+    action: str           # open, close, stop, on or off
+    arg: int = 0          # run time in 0.1 s units; 0 means "use the payload's default"
+
+
+@dataclass(frozen=True)
+class PayloadResult:
+    """The outcome of a payload command (acknowledged, refused, or no reply)."""
+
+    label: str
+    success: bool
+    detail: str = ""
+
+
+@dataclass(frozen=True)
+class PayloadLinkStatus:
+    """connected is True only when the WHOLE chain works: GCS -> bridge -> microcontroller."""
+
+    connected: bool
+    detail: str = ""
+
+
+# eq=False: comparing two events would compare numpy arrays, which is ambiguous and slow.
+@dataclass(frozen=True, eq=False)
+class CameraFrame:
+    """One decoded camera image (R30). Treat `image` as READ-ONLY: many modules share it."""
+
+    camera_id: int
+    image: object         # a numpy array, BGR, shape (height, width, 3)
+    fps: float            # frames received during the last second
+    latency_ms: float | None   # delay above the best case recently seen (see LatencyEstimator)
+    dropped: int          # frames replaced before they could be decoded (R32)
+    frame_id: int
+    timestamp: float = field(default_factory=time.monotonic)
+
+
+@dataclass(frozen=True)
+class CameraStatus:
+    """A camera came online or went offline (R32)."""
+
+    camera_id: int
+    online: bool
+    detail: str = ""
