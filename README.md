@@ -4,6 +4,20 @@ Topside ground control station (Python and Qt) plus bottomside services for an R
 gamepad and keyboard control, MAVLink vehicle link, MNFLTY payloads (two grippers, two pumps),
 four-camera video, and an admin channel. Everything communicates through an event bus.
 
+## How it works
+The GCS is a set of threads (input, MAVLink, payloads, video, admin, GUI) that never call each
+other. They publish and subscribe to events on a shared event bus, each with its own queue.
+Only the GUI thread touches widgets.
+
+```
+Gamepad/keys -> Input sampler -> [ Event bus ] <-> Vehicle link ---UDP 14550--- MAVProxy -> autopilot
+                 Profiles ------>      |      <-> Payload client --TCP 9100--- bridge -> Arduino
+                                       |      <-> Admin client ----TCP 8765--- admin server
+                                  Qt GUI      <-- Video viewer <--UDP 5600--- camera streamer
+```
+Full design notes and reasoning are in the Sphinx documentation (`docs/`, build instructions below).
+
+
 ## Requirements
 - Python 3.12 (pygame has no pre-built packages for 3.14 yet)
 - Windows, Linux or macOS. The commands below are for Windows PowerShell.
@@ -79,6 +93,40 @@ in the GUI edits profiles, with a learn mode and conflict warnings.
 | 9100 | TCP | MNFLTY payload frames |
 | 8765 | TCP | Admin commands |
 | 5600 | UDP | Video |
+
+## Quick start (no hardware)
+Open five terminals with the virtual environment active, then run:
+```powershell
+python scripts\fake_vehicle.py
+python -m bottomside.admin_server
+python -m bottomside.mnflty_bridge --simulate
+python -m bottomside.camera_streamer
+python -m gcs
+```
+You should see four moving camera tiles, green status rows, and telemetry updating. Press
+`F1` or click ARM to arm; `Z`/`X` move gripper A; `B`/`N` switch pump A.
+
+## Documentation
+Build with `python -m sphinx -b html docs docs\_build\html`, then open
+`docs\_build\html\index.html`. It contains one page per phase (design choices, reasoning,
+limitations) and an API reference.
+
+## Troubleshooting
+- `ModuleNotFoundError: gcs` or `tether`: activate the virtual environment and rerun
+  `python -m pip install -e ".[dev,docs]"`.
+- pygame fails to install: you are probably on Python 3.13 or newer; use 3.12.
+- `WinError 10048` or `10013` on a port: another program holds it. Close old terminals, or
+  run `Get-Process python | Stop-Process -Force`.
+- A key or button does nothing: it is not bound in the active profile (see Bindings tab).
+- Admin shows "connection refused": start `python -m bottomside.admin_server` first.
+- Projects inside OneDrive can cause lock-file and cache errors; use a folder outside it.
+
+## Known limitations
+- Not yet tested on a real ArduSub vehicle or real payload hardware.
+- Payload state is acknowledged, not sensed (the protocol has no sensor feedback).
+- The keyboard is read globally (pynput), so keys pressed in other windows count.
+- The admin token is a shared secret over plain TCP; use only on a private tether.
+- Video latency is relative; absolute latency needs synchronised clocks.
 
 ## Safety notes
 - Neutral commands are sent when input or the vehicle heartbeat is lost.
