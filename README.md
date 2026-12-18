@@ -20,6 +20,12 @@ python -m gcs --config my.yaml     # use another config file
 ```
 Press Ctrl+C to stop.
 
+python scripts\fake_vehicle.py
+python -m bottomside.admin_server
+python -m bottomside.mnflty_bridge --simulate
+python -m bottomside.camera_streamer
+python -m gcs
+
 ## Develop
 ```powershell
 python -m pytest

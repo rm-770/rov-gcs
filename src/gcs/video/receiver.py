@@ -183,3 +183,6 @@ class VideoViewer:
     def join(self, timeout=None):
         for thread in self._threads:
             thread.join(timeout)
+
+    def is_alive(self):
+        return any(thread.is_alive() for thread in self._threads)

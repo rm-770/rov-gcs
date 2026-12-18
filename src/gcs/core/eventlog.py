@@ -4,6 +4,7 @@ import logging
 import threading
 import time
 
+from gcs.admin.health import HEALTH_TAG
 from gcs.core.eventbus import drain
 from gcs.core.events import (
     AdminResponse,
@@ -58,8 +59,10 @@ class EventLogger(threading.Thread):
             for result in drain(self._results):
                 log.info("RESULT: %s -> %s (%s)", result.label, result.success, result.detail)
             for reply in drain(self._admin):
-                log.info("ADMIN %s %s: ok=%s %s", reply.command, reply.service or "",
-                         reply.ok, reply.output)
+                # Periodic health checks are tagged; keep them out of the normal log.
+                level = logging.DEBUG if reply.service == HEALTH_TAG else logging.INFO
+                log.log(level, "ADMIN %s %s: ok=%s %s", reply.command, reply.service or "",
+                        reply.ok, reply.output)
             for result in drain(self._payload_results):
                 log.info("PAYLOAD: %s -> %s (%s)", result.label, result.success, result.detail)
             for status in drain(self._payload_status):

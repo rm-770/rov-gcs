@@ -4,3 +4,6 @@ __pycache__/
 logs/
 .pytest_cache/
 .ruff_cache/
+venv*/
+docs/_build/
+.venv-clean/

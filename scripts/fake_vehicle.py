@@ -5,6 +5,7 @@ and reports the MANUAL_CONTROL values it receives.
 """
 
 import argparse
+import math
 import socket
 import time
 
@@ -46,6 +47,7 @@ def main():
     previous = time.monotonic()
 
     print(f"Fake vehicle sending to {args.host}:{args.port}. Ctrl+C to stop.")
+    started = time.monotonic()
     try:
         while True:
             now = time.monotonic()
@@ -98,6 +100,12 @@ def main():
                     next_hud = now + 0.25
                     # Like ArduSub: altitude is negative underwater.
                     link.vfr_hud_send(0.0, 0.0, 0, 0, -depth, 0.0)
+                                        # A slowly draining fake battery and a gently rocking attitude.
+                    pct = max(5, 100 - int(now - started) // 20)
+                    link.sys_status_send(0, 0, 0, 0, 14800, -1, pct, 0, 0, 0, 0, 0, 0)
+                    link.attitude_send(int(now * 1000) & 0xFFFFFFFF,
+                                       0.05 * math.sin(now), 0.03 * math.cos(now),
+                                       (now / 10) % 6.28, 0, 0, 0)
                 if now >= next_report:
                     next_report = now + 1.0
                     print(

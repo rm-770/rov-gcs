@@ -14,8 +14,6 @@ class AdminService(threading.Thread):
         self._stop_event = threading.Event()
         self._requests = bus.subscribe(AdminRequest, maxsize=10)
 
-    def stop(self):
-        self._stop_event.set()
 
     def run(self):
         while not self._stop_event.is_set():
@@ -35,3 +33,6 @@ class AdminService(threading.Thread):
                     output=str(reply.get("output", "")),
                 )
             )
+    def stop(self):
+        self._stop_event.set()
+        self._client.abort()   # a request blocked on the network ends at once

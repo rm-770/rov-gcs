@@ -72,8 +72,12 @@ class Telemetry:
     armed: bool | None = None
     mode: str = "UNKNOWN"
     depth_m: float | None = None    # metres below the surface (positive = deeper)
+    battery_v: float | None = None
+    battery_pct: int | None = None
+    roll_deg: float | None = None
+    pitch_deg: float | None = None
+    yaw_deg: float | None = None
     timestamp: float = field(default_factory=time.monotonic)
-
 
 @dataclass(frozen=True)
 class Alert:
@@ -146,4 +150,19 @@ class CameraStatus:
 
     camera_id: int
     online: bool
+    detail: str = ""
+
+@dataclass(frozen=True)
+class RawInput:
+    """Merged device readings BEFORE the mapping is applied. Used by the GUI's learn mode (R7)."""
+
+    axes: dict
+    buttons: dict
+
+
+@dataclass(frozen=True)
+class TetherStatus:
+    """Is the bottomside computer reachable over the tether? (R12)"""
+
+    reachable: bool
     detail: str = ""

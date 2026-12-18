@@ -288,6 +288,7 @@ def main():
         except KeyboardInterrupt:
             log.info("Bridge stopping")
     link.stop()
+    link.join(timeout=3.0)
 
 
 if __name__ == "__main__":

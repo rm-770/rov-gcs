@@ -127,6 +127,13 @@ class GamepadDevice(InputDevice):
             self._close()
             return _neutral_state()
         return {"axes": axes, "buttons": buttons, "hat": hat}
+    def close(self):
+        """Release pygame's joystick and display systems (called after the sampler has stopped)."""
+        if self._initialised:
+            pygame.joystick.quit()
+            pygame.display.quit()
+            self._initialised = False
+        self._joy = None
     
 
 class KeyboardDevice(InputDevice):

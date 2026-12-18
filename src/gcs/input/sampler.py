@@ -5,7 +5,7 @@ import queue
 import threading
 import time
 
-from gcs.core.events import InputState, ProfileChanged
+from gcs.core.events import InputState, ProfileChanged, RawInput
 from gcs.input.mapping import Mapping
 
 log = logging.getLogger(__name__)
@@ -65,6 +65,10 @@ class InputSampler(threading.Thread):
             raw_buttons.update(state["buttons"])
             if state["hat"] != (0, 0):
                 hat = state["hat"]
+        
+        # Raw values for the GUI's learn mode. Costs nothing when nobody subscribes.
+        self._bus.publish(RawInput(axes=raw_axes, buttons=raw_buttons))
+        
         axes, buttons = self._mapping.apply(raw_axes, raw_buttons)
         return InputState(axes=axes, buttons=buttons, hat=hat)
 

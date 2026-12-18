@@ -32,6 +32,9 @@ admin:
   port: 8765                   # deliberately NOT the MAVLink port (R33)
   token: change-me             # must match config/bottomside.yaml
   timeout_s: 20
+  services: [bridge, camera]  # shown in the Admin tab; must match the bottomside whitelist
+  probe_s: 2.0                # tether reachability check interval
+  status_every_s: 10.0        # periodic admin status request
 
 payloads:
   host: 127.0.0.1             # the bridge's address on the tether, e.g. 192.168.2.2
@@ -57,3 +60,6 @@ video:
   port: 5600                  # UDP port the streamer sends to
   cameras: [0, 1, 2, 3]       # camera ids to expect
   offline_after_s: 2.0        # no frames for this long = camera offline
+gui:
+  grid_columns: 2             # camera grid width; 2 gives the default 2x2 (R11)
+  poll_ms: 33                 # how often the GUI drains its queues (about 30 Hz)

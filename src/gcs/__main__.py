@@ -1,15 +1,18 @@
-"""Entry point: wires the modules together and runs until Ctrl+C."""
+"""Entry point: wires the modules together, then runs the GUI (or waits, with --headless)."""
 
 import argparse
 import logging
 import time
 
 from gcs.admin.client import AdminClient
+from gcs.admin.health import HealthMonitor
 from gcs.admin.service import AdminService
 from gcs.core.config import load_config
 from gcs.core.eventbus import EventBus
 from gcs.core.eventlog import EventLogger
+from gcs.core.lifecycle import shutdown
 from gcs.core.logging_setup import setup_logging
+from gcs.gui.logbuffer import QueueLogHandler
 from gcs.input.devices import GamepadDevice, KeyboardDevice
 from gcs.input.profiles import ProfileManager, ProfileStore
 from gcs.input.sampler import InputSampler
@@ -19,60 +22,59 @@ from gcs.video.receiver import VideoViewer
 
 
 def main():
-    # R19: the config file path is chosen on the command line, not hard-coded.
-    parser = argparse.ArgumentParser(description="AAST Triton ROV ground control station")
+    parser = argparse.ArgumentParser(description="AAST Triton ROVs ground control station")
     parser.add_argument("--config", default="config/default.yaml", help="path to the YAML config")
+    parser.add_argument("--headless", action="store_true", help="run without the GUI")
     args = parser.parse_args()
 
     config = load_config(args.config)
     setup_logging(level=config["logging"]["level"], logfile=config["logging"]["file"])
+    # The GUI's log panel reads from this handler. Attached before anything starts, so
+    # startup messages are not lost. The rotating file handler is already saving everything.
+    log_handler = QueueLogHandler()
+    logging.getLogger().addHandler(log_handler)
     log = logging.getLogger(__name__)
     log.info("GCS starting")
 
-    # The bus is the only thing the modules share.
     bus = EventBus()
-
-    gamepad = GamepadDevice(bus)
-    keyboard = KeyboardDevice()
-    devices = [gamepad, keyboard]
+    devices = [GamepadDevice(bus), KeyboardDevice()]
     store = ProfileStore(config["profiles"]["directory"])
     admin_cfg = config["admin"]
-    client = AdminClient(
+    admin_client = AdminClient(
         admin_cfg["host"], admin_cfg["port"], admin_cfg["token"], admin_cfg["timeout_s"]
     )
+    threads = [
+        EventLogger(bus),
+        ProfileManager(bus, store, config["profiles"]["default"]),
+        InputSampler(bus, config["input"]["rate_hz"], devices=devices,
+                     deadzone=config["input"]["deadzone"]),
+        MavlinkLink(bus, config["vehicle"]),
+        AdminService(bus, admin_client),
+        HealthMonitor(bus, admin_cfg["host"], admin_cfg["port"],
+                      admin_cfg["probe_s"], admin_cfg["status_every_s"]),
+        MnfltyClient(bus, config["payloads"]),
+        VideoViewer(bus, config["video"]),
+    ]
 
-    eventlog = EventLogger(bus)
-    profiles = ProfileManager(bus, store, config["profiles"]["default"])
-    sampler = InputSampler(
-        bus,
-        config["input"]["rate_hz"],
-        devices=devices,
-        deadzone=config["input"]["deadzone"],
-    )
-    link = MavlinkLink(bus, config["vehicle"])
-    admin = AdminService(bus, client)
-    payloads = MnfltyClient(bus, config["payloads"])
-    video_viewer = VideoViewer(bus, config["video"])
-
-    # VideoViewer has start/stop/join like a thread, so it sits in the same list.
-    threads = [eventlog, profiles, sampler, link, admin, payloads, video_viewer]
+    gui = None
+    if not args.headless:
+        from gcs.gui.app import build_gui, run_gui  # --headless does not need Qt
+        gui = build_gui(bus, config, store, log_handler)
+    
     for thread in threads:
         thread.start()
-    log.info("Running. Press Ctrl+C to stop.")
-
+    log.info("Running. Close the window or press Ctrl+C to stop.")
     try:
-        while True:
-            time.sleep(0.5)   # the main thread only waits; the other threads do the work
+        if gui is not None:
+            run_gui(*gui)
+        else:
+            while True:
+                time.sleep(0.5)
     except KeyboardInterrupt:
         log.info("Ctrl+C received; shutting down")
     finally:
-        for thread in threads:
-            thread.stop()
-        for thread in threads:
-            thread.join(timeout=2.0)
-        for device in devices:
-            device.close()
-        log.info("GCS stopped")
+        stragglers = shutdown(threads, devices)
+        log.info("GCS stopped%s", f" (still running: {stragglers})" if stragglers else "")
 
 
 if __name__ == "__main__":

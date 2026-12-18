@@ -5,6 +5,7 @@ connections are not thread-safe (R15). Everything else talks to it through the e
 """
 
 import logging
+import math
 import threading
 import time
 
@@ -57,6 +58,9 @@ class MavlinkLink(threading.Thread):
         self._armed = None           # last known vehicle state, for Telemetry
         self._mode = "UNKNOWN"
         self._depth = None
+        self._battery_v = None
+        self._battery_pct = None
+        self._attitude = (None, None, None)    # roll, pitch, yaw in degrees
         self._failsafe_reason = None   # what the failsafe is currently complaining about
         self._next_gcs_heartbeat = 0.0
         self._io_failing = False       # so a dead socket is logged once, not 20 times a second
@@ -157,6 +161,18 @@ class MavlinkLink(threading.Thread):
         elif kind == "COMMAND_ACK":
             for result in self._tracker.on_ack(msg.command, msg.result):
                 self._publish_result(result)
+        elif kind == "SYS_STATUS":
+            # voltage_battery is in millivolts (65535 = unknown); battery_remaining is % (-1 = unknown)
+            self._battery_v = None if msg.voltage_battery == 0xFFFF else msg.voltage_battery / 1000
+            self._battery_pct = None if msg.battery_remaining < 0 else int(msg.battery_remaining)
+            self._publish_telemetry()
+        elif kind == "ATTITUDE":
+            # MAVLink sends radians; operators read degrees
+            self._attitude = (
+                math.degrees(msg.roll), math.degrees(msg.pitch), math.degrees(msg.yaw)
+            )
+            self._publish_telemetry()
+        
 
     def _on_heartbeat(self, msg):
         # MAVProxy, other ground stations and companion computers send heartbeats too.
@@ -196,7 +212,14 @@ class MavlinkLink(threading.Thread):
         )
 
     def _publish_telemetry(self):
-        self._bus.publish(Telemetry(self._armed, self._mode, self._depth))
+        roll, pitch, yaw = self._attitude
+        self._bus.publish(
+            Telemetry(
+                self._armed, self._mode, self._depth,
+                battery_v=self._battery_v, battery_pct=self._battery_pct,
+                roll_deg=roll, pitch_deg=pitch, yaw_deg=yaw,
+            )
+        )
 
     def _publish_result(self, result):
         if result.success:
